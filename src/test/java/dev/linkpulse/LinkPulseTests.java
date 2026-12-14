@@ -75,4 +75,46 @@ class LinkPulseTests {
         mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
             .andExpect(jsonPath("$.paths['/api/links'].post").exists());
     }
+
+    ResultActions pause(String code, boolean paused) throws Exception {
+        return mvc.perform(patch("/api/links/" + code).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsBytes(Map.of("paused", paused))));
+    }
+
+    @Test void pauseAndResumeKeepClicksAndAlias() throws Exception {
+        create(URL, "guide", null).andExpect(status().isCreated());
+        mvc.perform(get("/r/guide")).andExpect(status().isFound());
+        pause("guide", true).andExpect(jsonPath("$.status").value("PAUSED"));
+        mvc.perform(get("/r/guide")).andExpect(status().isNotFound());
+        mvc.perform(head("/r/guide")).andExpect(status().isNotFound());
+        create(URL, "guide", null).andExpect(status().isConflict());
+        pause("guide", false).andExpect(jsonPath("$.status").value("ACTIVE"))
+            .andExpect(jsonPath("$.clicks").value(1));
+        mvc.perform(get("/r/guide")).andExpect(status().isFound());
+        mvc.perform(get("/api/links/guide")).andExpect(jsonPath("$.clicks").value(2));
+    }
+
+    @Test void expiredLinksCannotBeResumed() throws Exception {
+        repository.save(new Link("past", URL, Instant.EPOCH, Instant.EPOCH.plusSeconds(1)));
+        pause("past", false).andExpect(status().isGone());
+        mvc.perform(get("/api/links/past")).andExpect(jsonPath("$.status").value("EXPIRED"));
+    }
+
+    @Test void searchReturnsNewestMatchesFirstAndEscapesWildcards() throws Exception {
+        for (int n = 0; n < 6; n++) create(URL, "book_" + n, null).andExpect(status().isCreated());
+        create(URL, "books", null).andExpect(status().isCreated());
+        mvc.perform(get("/api/links").param("q", "BOOK_"))
+            .andExpect(jsonPath("$.total").value(6)).andExpect(jsonPath("$.pages").value(2))
+            .andExpect(jsonPath("$.items.length()").value(5))
+            .andExpect(jsonPath("$.items[0].code").value("book_5"));
+        mvc.perform(get("/api/links?q=book_&page=1"))
+            .andExpect(jsonPath("$.items[0].code").value("book_0"));
+    }
+
+    @Test void rejectsInvalidManagementRequests() throws Exception {
+        mvc.perform(get("/api/links?page=-1")).andExpect(status().isBadRequest());
+        pause("missing", true).andExpect(status().isNotFound());
+        mvc.perform(patch("/api/links/missing").contentType(MediaType.APPLICATION_JSON)
+            .content("{}")).andExpect(status().isBadRequest());
+    }
 }

@@ -3,6 +3,10 @@ package dev.linkpulse;
 import java.net.URI;
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.util.Locale;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -40,12 +44,30 @@ class LinkService {
             .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Link not found."));
     }
 
-    URI resolve(String code, boolean count) {
-        Link link = find(code);
-        if (link.expiresAt != null && !link.expiresAt.isAfter(Instant.now())) {
+    Page<Link> search(String query, int page) {
+        if (page < 0 || page > Integer.MAX_VALUE / 5 || query.length() > 32) {
+            throw new ResponseStatusException(BAD_REQUEST, "Invalid page or search term.");
+        }
+        var request = PageRequest.of(page, 5, Sort.by("id").descending());
+        return links.findByCodeContaining(query.strip().toLowerCase(Locale.ROOT), request);
+    }
+
+    Link setPaused(String code, boolean paused) {
+        if ("EXPIRED".equals(find(code).status())) {
             throw new ResponseStatusException(GONE, "This link has expired.");
         }
-        if (count) links.countRedirect(code);
+        links.setPaused(code, paused);
+        return find(code);
+    }
+
+    URI resolve(String code, boolean count) {
+        Link link = find(code);
+        if ("EXPIRED".equals(link.status())) {
+            throw new ResponseStatusException(GONE, "This link has expired.");
+        }
+        if (link.paused || (count && links.countRedirect(code) == 0)) {
+            throw new ResponseStatusException(NOT_FOUND, "This link is paused.");
+        }
         return URI.create(link.destination);
     }
 

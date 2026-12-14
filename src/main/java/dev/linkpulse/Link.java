@@ -18,6 +18,14 @@ class Link {
     Instant expiresAt;
     long clicks;
 
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    boolean paused;
+
+    String status() {
+        if (expiresAt != null && !expiresAt.isAfter(Instant.now())) return "EXPIRED";
+        return paused ? "PAUSED" : "ACTIVE";
+    }
+
     protected Link() {}
 
     Link(String code, String destination, Instant createdAt, Instant expiresAt) {
