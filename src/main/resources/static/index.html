@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LinkPulse • URL shortener</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#182440;background:linear-gradient(140deg,#edf2ff,transparent 55%),#f6f8fc;font:16px/1.5 system-ui;min-height:100vh}
+main{width:min(640px,92%);margin:auto;padding:6vh 0}
+header,.row{display:flex;align-items:center;gap:16px}
+header{justify-content:space-between;margin-bottom:7vh}
+strong{font-size:22px;letter-spacing:-1px}
+svg{vertical-align:middle;margin-right:9px}
+a{color:#4338ca;overflow-wrap:anywhere}
+h1{font-size:clamp(32px,6vw,48px);letter-spacing:-2px;margin:0}
+p{color:#52617a;margin:4px 0 24px}
+form,section{padding:26px;background:white;box-shadow:0 12px 35px #2333720b;border:1px solid #dbe1f2;border-radius:20px}
+label{display:block;font-size:14px;font-weight:600;flex:1;min-width:0}
+small{font-weight:400;color:#65708a}
+input,button{padding:13px;font:inherit;border-radius:10px}
+input{background:#fbfcff;border:1px solid #cdd5e7;width:100%;margin:7px 0 20px;font-size:16px;font-weight:400;color:inherit}
+button{border:0;color:#fff;background:#493cce;cursor:pointer;font-weight:600;width:100%}
+button:hover{background:#3627b1}
+section{margin-top:20px}
+section button{background:#edf0ff;color:#3730a3;padding:10px}
+section button:hover{background:#dfe4ff}
+#status{color:#a82242;margin-top:12px}
+@media(max-width:560px){form .row{display:block}form,section{padding:18px}}
+</style>
+<main>
+<header><strong><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#493cce"/><path d="M5 19H12L16 9L21 27L25 19H31" stroke="white" stroke-width="3" fill="none" stroke-linejoin="round"/></svg>LinkPulse</strong><a href="/swagger-ui/index.html">API docs ↗</a></header>
+<h1>Shorten a link</h1>
+<p>Create a short URL and track how often it’s opened.</p>
+<form>
+<label>Destination URL<input id="url" type="url" required maxlength="2048" placeholder="https://example.com/long-address"></label>
+<div class="row">
+<label>Custom alias <small>Optional</small><input id="alias" placeholder="my-link" pattern="[a-z0-9_\-]{3,32}" title="3–32 lowercase letters, digits, underscores or hyphens"></label>
+<label>Expires at <small>Local time · Optional</small><input id="expiry" type="datetime-local"></label>
+</div>
+<button>Create short link →</button>
+</form>
+<section hidden>
+<a id="link" target="_blank" rel="noopener noreferrer"></a>
+<p id="count"></p>
+<div class="row"><button id="copy">Copy link</button><button id="refresh">Refresh clicks</button></div>
+</section>
+<div role="status" id="status"></div>
+<small>Local demo · Links work on this computer only.</small>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const result = document.querySelector('section');
+const message = el('status');
+let code;
+async function load(path, options) {
+  message.textContent = '';
+  try {
+    const response = await fetch('/api/links' + path, options);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || 'Could not load link.');
+    code = data.code;
+    el('link').href = el('link').textContent = data.shortUrl;
+    el('count').textContent = data.clicks + (data.clicks === 1 ? ' click' : ' clicks');
+    result.hidden = false;
+  } catch (error) { message.textContent = error.message; }
+}
+document.querySelector('form').onsubmit = async event => {
+  event.preventDefault();
+  result.hidden = true;
+  const expiry = el('expiry').value;
+  const data = {url: el('url').value, alias: el('alias').value || null,
+                expiresAt: expiry ? new Date(expiry).toISOString() : null};
+  event.submitter.disabled = true;
+  await load('', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
+  event.submitter.disabled = false;
+};
+el('refresh').onclick = () => load('/' + code);
+el('copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(el('link').href);
+    message.textContent = 'Link copied.';
+  } catch { message.textContent = 'Select the link to copy it manually.'; }
+};
+</script>
+</html>
