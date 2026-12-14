@@ -1,9 +1,5 @@
 # LinkPulse
 
-**[Open the live demo](https://linkpulse-darshan.tanchord16.chatgpt.site/)**
-
-The public demo uses the LinkPulse frontend with a Cloudflare Worker and D1. Each browser manages its own links. Demo links expire within 30 days and show the destination before continuing. The Java application below runs locally and redirects directly.
-
 A Java 21 and Spring Boot URL shortener with custom aliases, optional expiry and click counts. Search your link history, pause redirects and resume them without losing clicks. The responsive frontend runs inside Spring Boot alongside Swagger UI and a persistent H2 database.
 
 ![LinkPulse demo](demo.png)
