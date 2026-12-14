@@ -1,6 +1,10 @@
 # LinkPulse
 
+**[Try LinkPulse](https://linkpulse-darshan.vercel.app/)**
+
 A Java 21 and Spring Boot URL shortener with custom aliases, optional expiry and click counts. Search your link history, pause redirects and resume them without losing clicks. The responsive frontend runs inside Spring Boot alongside Swagger UI and a persistent H2 database.
+
+The live demo runs on Vercel with a Cloudflare Worker and D1. It shows a destination preview before opening external links. Run the Spring Boot version below to try direct redirects and Swagger UI.
 
 ![LinkPulse demo](demo.png)
 
